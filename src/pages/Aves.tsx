@@ -32,7 +32,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 
 export default function Aves() {
-  const { data: aves, isLoading } = useAves();
+  const { data: aves = [], isLoading } = useAves();
   const deleteAve = useDeleteAve();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -60,12 +60,25 @@ export default function Aves() {
 
   const getSexoBadgeVariant = (sexo: string) => {
     switch (sexo) {
-      case 'Macho':
+      case 'MACHO':
         return 'default';
-      case 'Fêmea':
+      case 'FEMEA':
         return 'secondary';
       default:
         return 'outline';
+    }
+  };
+
+  const formatSexo = (sexo: string) => {
+    switch (sexo) {
+      case 'MACHO':
+        return 'Macho';
+      case 'FEMEA':
+        return 'Fêmea';
+      case 'INDETERMINADO':
+        return 'Indeterminado';
+      default:
+        return sexo;
     }
   };
 
@@ -97,7 +110,7 @@ export default function Aves() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {aves?.map((ave) => (
+            { aves && aves?.map((ave) => (
               <Card key={ave.id} className="hover:shadow-elevated transition-shadow">
                 <CardHeader>
                   <div className="flex items-start justify-between">
@@ -105,7 +118,7 @@ export default function Aves() {
                       <CardTitle className="text-xl mb-1">{ave.nome}</CardTitle>
                       <div className="mt-1">
                         <Badge variant={getSexoBadgeVariant(ave.sexo)}>
-                          {ave.sexo}
+                          {formatSexo(ave.sexo)}
                         </Badge>
                       </div>
                     </div>

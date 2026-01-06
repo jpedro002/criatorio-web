@@ -30,7 +30,7 @@ const baseAveSchema = z.object({
   anilha: z.string().optional(),
   nascimento: z.string().optional(),
   cig: z.string().optional(),
-  sexo: z.enum(['Macho', 'Fêmea', 'Indeterminado']).optional(),
+  sexo: z.enum(['MACHO', 'FEMEA', 'INDETERMINADO']).optional(),
 });
 
 const principalAveSchema = z.object({
@@ -38,10 +38,10 @@ const principalAveSchema = z.object({
   anilha: z.string().min(1, "A anilha é obrigatória"),
   nascimento: z.string().min(1, "A data de nascimento é obrigatória"),
   cig: z.string().min(1, "O CIG é obrigatório"),
-  sexo: z.enum(['Macho', 'Fêmea', 'Indeterminado'], { 
+  sexo: z.enum(['MACHO', 'FEMEA', 'INDETERMINADO'], { 
     errorMap: () => ({ message: "O sexo é obrigatório" })
-  })
-  // .default("Indeterminado")
+  }).default('INDETERMINADO')
+  // .default("INDETERMINADO")
   ,
 });
 
@@ -133,9 +133,9 @@ function NoGenealogicoForm({ path, label, generation }: { path: string, label: s
   // Filtrar aves por sexo apropriado
   const avesFiltradasPorSexo = React.useMemo(() => {
     if (label === 'Pai') {
-      return aves.filter(ave => ave.sexo === 'Macho' || ave.sexo === 'Indeterminado');
+      return aves.filter(ave => ave.sexo === 'MACHO' || ave.sexo === 'INDETERMINADO');
     } else if (label === 'Mãe') {
-      return aves.filter(ave => ave.sexo === 'Fêmea' || ave.sexo === 'Indeterminado');
+      return aves.filter(ave => ave.sexo === 'FEMEA' || ave.sexo === 'INDETERMINADO');
     }
     return aves;
   }, [aves, label]);
@@ -358,9 +358,9 @@ function NoGenealogicoForm({ path, label, generation }: { path: string, label: s
                       <SelectValue placeholder="Selecione..." />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Macho">Macho</SelectItem>
-                      <SelectItem value="Fêmea">Fêmea</SelectItem>
-                      <SelectItem value="Indeterminado">Indeterminado</SelectItem>
+                      <SelectItem value="MACHO">Macho</SelectItem>
+                      <SelectItem value="FEMEA">Fêmea</SelectItem>
+                      <SelectItem value="INDETERMINADO">Indeterminado</SelectItem>
                     </SelectContent>
                   </Select>
                 )}
@@ -730,18 +730,26 @@ export default function Index() {
 
   const onSubmit = async (data: any) => {
     try {
+      // Converter a data para formato ISO se existir
+      const formattedData = {
+        ...data,
+        nascimento: data.nascimento 
+          ? new Date(data.nascimento + 'T00:00:00.000Z').toISOString()
+          : data.nascimento,
+      };
+
       if (id) {
         // Atualizar ave existente
         await updateAve.mutateAsync({
           id,
           data: {
-            nome: data.nome,
-            anilha: data.anilha,
-            nascimento: data.nascimento,
-            cig: data.cig,
-            sexo: data.sexo,
-            pai: data.pai,
-            mae: data.mae,
+            nome: formattedData.nome,
+            anilha: formattedData.anilha,
+            nascimento: formattedData.nascimento,
+            cig: formattedData.cig,
+            sexo: formattedData.sexo,
+            pai: formattedData.pai,
+            mae: formattedData.mae,
           },
         });
         toast({
@@ -751,13 +759,13 @@ export default function Index() {
       } else {
         // Criar nova ave
         await createAve.mutateAsync({
-          nome: data.nome,
-          anilha: data.anilha,
-          nascimento: data.nascimento,
-          cig: data.cig,
-          sexo: data.sexo,
-          pai: data.pai,
-          mae: data.mae,
+          nome: formattedData.nome,
+          anilha: formattedData.anilha,
+          nascimento: formattedData.nascimento,
+          cig: formattedData.cig,
+          sexo: formattedData.sexo,
+          pai: formattedData.pai,
+          mae: formattedData.mae,
         });
         toast({
           title: 'Sucesso!',
@@ -975,9 +983,9 @@ export default function Index() {
                                     <SelectValue placeholder="Selecione o sexo" />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    <SelectItem value="Macho">Macho</SelectItem>
-                                    <SelectItem value="Fêmea">Fêmea</SelectItem>
-                                    <SelectItem value="Indeterminado">Indeterminado</SelectItem>
+                                    <SelectItem value="MACHO">Macho</SelectItem>
+                                    <SelectItem value="FEMEA">Fêmea</SelectItem>
+                                    <SelectItem value="INDETERMINADO">Indeterminado</SelectItem>
                                   </SelectContent>
                                 </Select>
                               )}

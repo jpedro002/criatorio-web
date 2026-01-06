@@ -1,7 +1,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Ave } from '@/types/ave';
+import { Ave, Sexo } from '@/types/ave';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,9 +18,11 @@ const aveFormSchema = z.object({
   anilha: z.string().trim().min(1, 'A anilha é obrigatória').max(50, 'Anilha muito longa'),
   nascimento: z.string().min(1, 'A data de nascimento é obrigatória'),
   cig: z.string().trim().min(1, 'O CIG é obrigatório').max(50, 'CIG muito longo'),
-  sexo: z.enum(['Macho', 'Fêmea', 'Indeterminado'], {
+  sexo: z.enum(['MACHO', 'FEMEA', 'INDETERMINADO'], {
     errorMap: () => ({ message: 'O sexo é obrigatório' }),
   }),
+  paiId: z.string().nullable().optional(),
+  maeId: z.string().nullable().optional(),
 });
 
 type AveFormData = z.infer<typeof aveFormSchema>;
@@ -41,7 +43,10 @@ export function AveForm({ defaultValues, onSubmit, onCancel, isLoading }: AveFor
     watch,
   } = useForm<AveFormData>({
     resolver: zodResolver(aveFormSchema),
-    defaultValues: defaultValues || {
+    defaultValues: defaultValues ? {
+      ...defaultValues,
+      nascimento: defaultValues.nascimento ? new Date(defaultValues.nascimento).toISOString().split('T')[0] : '',
+    } : {
       nome: '',
       anilha: '',
       nascimento: '',
@@ -52,8 +57,19 @@ export function AveForm({ defaultValues, onSubmit, onCancel, isLoading }: AveFor
 
   const sexo = watch('sexo');
 
+  const handleFormSubmit = (data: AveFormData) => {
+    // Converter a data para formato ISO completo, se existir
+    const formattedData = {
+      ...data,
+      nascimento: data.nascimento 
+        ? new Date(data.nascimento + 'T00:00:00.000Z').toISOString()
+        : data.nascimento,
+    };
+    onSubmit(formattedData);
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="nome">Nome *</Label>
         <Input
@@ -114,16 +130,16 @@ export function AveForm({ defaultValues, onSubmit, onCancel, isLoading }: AveFor
           <Select
             value={sexo}
             onValueChange={(value) =>
-              setValue('sexo', value as 'Macho' | 'Fêmea' | 'Indeterminado')
+              setValue('sexo', value as Sexo)
             }
           >
             <SelectTrigger className={errors.sexo ? 'border-destructive' : ''}>
               <SelectValue placeholder="Selecione o sexo" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="Macho">Macho</SelectItem>
-              <SelectItem value="Fêmea">Fêmea</SelectItem>
-              <SelectItem value="Indeterminado">Indeterminado</SelectItem>
+              <SelectItem value="MACHO">Macho</SelectItem>
+              <SelectItem value="FEMEA">Fêmea</SelectItem>
+              <SelectItem value="INDETERMINADO">Indeterminado</SelectItem>
             </SelectContent>
           </Select>
           {errors.sexo && (

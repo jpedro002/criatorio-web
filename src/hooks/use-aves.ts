@@ -1,86 +1,60 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { faker } from '@faker-js/faker';
-import { Ave, AveGenealogia } from '@/types/ave';
+import { api } from '@/lib/axios';
+import {
+  Ave,
+  AveCreateInput,
+  AveUpdateInput,
+  AveDisponivel,
+  AveComGenealogiaCompleta,
+  Descendente
+} from '@/types/ave';
 
-// Função para gerar um ancestral (recursivo)
-const gerarAncestral = (geracao: number, maxGeracao: number = 5): AveGenealogia | undefined => {
-  if (geracao > maxGeracao) return undefined;
-  
-  const sexosPai: ('Macho' | 'Indeterminado')[] = ['Macho', 'Indeterminado'];
-  const sexosMae: ('Fêmea' | 'Indeterminado')[] = ['Fêmea', 'Indeterminado'];
-  
-  return {
-    nome: faker.person.firstName(),
-    anilha: `ANL-${faker.number.int({ min: 10000, max: 99999 })}`,
-    nascimento: faker.date.past({ years: geracao + 2 }).toISOString().split('T')[0],
-    cig: `CIG-${faker.number.int({ min: 1000, max: 9999 })}`,
-    sexo: geracao % 2 === 0 ? sexosPai[Math.floor(Math.random() * 2)] : sexosMae[Math.floor(Math.random() * 2)],
-    pai: gerarAncestral(geracao + 1, maxGeracao),
-    mae: gerarAncestral(geracao + 1, maxGeracao),
-  };
-};
-
-// Função para gerar dados iniciais
-const gerarAvesMock = (): Ave[] => {
-  const sexos: ('Macho' | 'Fêmea' | 'Indeterminado')[] = ['Macho', 'Fêmea', 'Indeterminado'];
-  
-  return Array.from({ length: 8 }, (_, i) => ({
-    id: faker.string.uuid(),
-    nome: faker.person.firstName(),
-    anilha: `ANL-${faker.number.int({ min: 10000, max: 99999 })}`,
-    nascimento: faker.date.past({ years: 2 }).toISOString().split('T')[0],
-    cig: `CIG-${faker.number.int({ min: 1000, max: 9999 })}`,
-    sexo: sexos[i % 3],
-    pai: gerarAncestral(1, 5), // Gera até Trisavós (geração 5)
-    mae: gerarAncestral(1, 5),
-  }));
-};
-
-// Simulação de storage local
-let avesStorage: Ave[] = gerarAvesMock();
-
-// Simular delay de rede
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-// API mockada
+// API integrada com o backend
 export const avesApi = {
   getAll: async (): Promise<Ave[]> => {
-    await delay(300);
-    return [...avesStorage];
+    const { data } = await api.get('/aves');
+    return data.data;
   },
 
-  getById: async (id: string): Promise<Ave | undefined> => {
-    await delay(200);
-    return avesStorage.find(ave => ave.id === id);
+  getById: async (id: string): Promise<Ave> => {
+    const { data } = await api.get(`/aves/${id}`);
+    return data;
   },
 
-  create: async (data: Omit<Ave, 'id'>): Promise<Ave> => {
-    await delay(400);
-    const novaAve: Ave = {
-      ...data,
-      id: faker.string.uuid(),
-    };
-    avesStorage = [...avesStorage, novaAve];
-    return novaAve;
+  create: async (data: AveCreateInput): Promise<Ave> => {
+    const { data: response } = await api.post('/aves', data);
+    return response;
   },
 
-  update: async (id: string, data: Omit<Ave, 'id'>): Promise<Ave> => {
-    await delay(400);
-    const index = avesStorage.findIndex(ave => ave.id === id);
-    if (index === -1) throw new Error('Ave não encontrada');
-    
-    const aveAtualizada: Ave = { ...data, id };
-    avesStorage = [
-      ...avesStorage.slice(0, index),
-      aveAtualizada,
-      ...avesStorage.slice(index + 1),
-    ];
-    return aveAtualizada;
+  update: async (id: string, data: AveUpdateInput): Promise<Ave> => {
+    const { data: response } = await api.put(`/aves/${id}`, data);
+    return response;
   },
 
   delete: async (id: string): Promise<void> => {
-    await delay(300);
-    avesStorage = avesStorage.filter(ave => ave.id !== id);
+    await api.delete(`/aves/${id}`);
+  },
+
+  getGenealogiaCompleta: async (id: string, geracoes: number = 5): Promise<AveComGenealogiaCompleta> => {
+    const { data } = await api.get(`/aves/${id}/genealogia`, {
+      params: { geracoes }
+    });
+    return data;
+  },
+
+  getDescendentes: async (id: string): Promise<{ data: Descendente[]; meta: { total: number } }> => {
+    const { data } = await api.get(`/aves/${id}/descendentes`);
+    return data;
+  },
+
+  getDisponiveisPai: async (): Promise<AveDisponivel[]> => {
+    const { data } = await api.get('/aves/disponiveis/pais');
+    return data.data;
+  },
+
+  getDisponiveisMae: async (): Promise<AveDisponivel[]> => {
+    const { data } = await api.get('/aves/disponiveis/maes');
+    return data.data;
   },
 };
 
@@ -100,6 +74,36 @@ export const useAve = (id: string) => {
   });
 };
 
+export const useGenealogiaCompleta = (id: string, geracoes: number = 5) => {
+  return useQuery({
+    queryKey: ['aves', id, 'genealogia', geracoes],
+    queryFn: () => avesApi.getGenealogiaCompleta(id, geracoes),
+    enabled: !!id,
+  });
+};
+
+export const useDescendentes = (id: string) => {
+  return useQuery({
+    queryKey: ['aves', id, 'descendentes'],
+    queryFn: () => avesApi.getDescendentes(id),
+    enabled: !!id,
+  });
+};
+
+export const useDisponiveisPai = () => {
+  return useQuery({
+    queryKey: ['aves', 'disponiveis', 'pais'],
+    queryFn: avesApi.getDisponiveisPai,
+  });
+};
+
+export const useDisponiveisMae = () => {
+  return useQuery({
+    queryKey: ['aves', 'disponiveis', 'maes'],
+    queryFn: avesApi.getDisponiveisMae,
+  });
+};
+
 export const useCreateAve = () => {
   const queryClient = useQueryClient();
 
@@ -115,10 +119,11 @@ export const useUpdateAve = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Omit<Ave, 'id'> }) =>
+    mutationFn: ({ id, data }: { id: string; data: AveUpdateInput }) =>
       avesApi.update(id, data),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['aves'] });
+      queryClient.invalidateQueries({ queryKey: ['aves', variables.id] });
     },
   });
 };
